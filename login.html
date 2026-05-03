@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>论文助手 · 登录</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.9.6/lottie.min.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background-color: #F7F7F7;
+    }
+    .form-input {
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-input:focus {
+      outline: none;
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 顶部导航栏（与首页一致） -->
+  <nav class="bg-white shadow-sm">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <a href="index.html" class="flex items-center gap-2 text-xl font-bold text-[#020826] tracking-tight">
+        <svg class="w-6 h-6 text-indigo-600" viewBox="0 0 1024 1024" fill="currentColor">
+          <path d="M823.296 60.416q65.536 0 99.328 38.4t33.792 93.696v543.744q0 25.6-21.504 46.08l-171.008 163.84q-13.312 11.264-22.528 14.336t-23.552 3.072H258.048q-23.552 0-47.104-9.728t-41.984-27.648-30.208-43.008-11.776-55.808v-634.88q0-60.416 33.28-96.256t94.72-35.84h568.32z m-215.04 642.048q13.312 0 22.528-9.216T640 670.72q0-14.336-9.216-23.04t-22.528-8.704H287.744q-13.312 0-22.528 8.704T256 670.72q0 13.312 9.216 22.528t22.528 9.216h320.512z m128-192.512q13.312 0 22.528-9.216T768 478.208t-9.216-22.528-22.528-9.216H287.744q-13.312 0-22.528 9.216T256 478.208t9.216 22.528 22.528 9.216h448.512z m63.488-191.488q13.312 0 22.528-9.216t9.216-23.552q0-13.312-9.216-22.528t-22.528-9.216h-512q-13.312 0-22.528 9.216T256 285.696q0 14.336 9.216 23.552t22.528 9.216h512z"/>
+        </svg>
+        论文助手
+      </a>
+      <div class="flex items-center gap-3">
+        <a href="index.html" class="text-sm font-medium text-[#64748B] hover:text-[#020826] transition-colors">返回首页</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 主内容区：登录表单 + 动画 -->
+  <main class="flex-grow flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-4xl bg-white rounded-md shadow-lg overflow-hidden flex" style="min-height: 500px;">
+      <!-- 左侧表单区 -->
+      <div class="w-full lg:w-3/5 p-8 lg:p-12 flex flex-col justify-center">
+        <h2 class="text-2xl font-bold text-[#020826] mb-6">登录到论文助手</h2>
+        <form id="loginForm" class="space-y-5" novalidate>
+          <div>
+            <label for="username" class="block text-sm font-medium text-[#020826] mb-1">用户名</label>
+            <input type="text" id="username" name="username" required
+                   class="form-input w-full px-4 py-2.5 border border-gray-200 rounded-md text-sm text-[#020826] bg-gray-50"
+                   placeholder="请输入用户名">
+          </div>
+          <div>
+            <label for="password" class="block text-sm font-medium text-[#020826] mb-1">密码</label>
+            <input type="password" id="password" name="password" required
+                   class="form-input w-full px-4 py-2.5 border border-gray-200 rounded-md text-sm text-[#020826] bg-gray-50"
+                   placeholder="请输入密码">
+          </div>
+          <div class="flex items-start gap-2">
+            <input type="checkbox" id="agree" class="mt-1 h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+            <label for="agree" class="text-xs text-[#64748B] leading-relaxed">
+              已阅读并同意 <a href="#" class="text-indigo-600 hover:underline">《用户服务协议》</a> 及 <a href="#" class="text-indigo-600 hover:underline">《隐私政策》</a>
+            </label>
+          </div>
+          <button type="submit" id="loginBtn"
+                  class="w-full py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors shadow-sm">
+            登录
+          </button>
+          <div class="flex items-center justify-between text-xs">
+            <a href="#" class="text-indigo-600 hover:underline">忘记密码？</a>
+            <a href="register.html" class="text-indigo-600 hover:underline">免费注册</a>
+          </div>
+          <div id="errorMsg" class="text-xs text-red-600 hidden"></div>
+        </form>
+      </div>
+      <!-- 右侧动画区 -->
+      <div class="hidden lg:flex lg:w-2/5 bg-indigo-50 items-center justify-center p-8">
+        <div id="lottie-container" class="w-full h-64 lg:h-80"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // 初始化 Lottie 动画
+    const container = document.getElementById('lottie-container');
+    if (container) {
+      lottie.loadAnimation({
+        container: container,
+        renderer: 'svg',
+        loop: true,
+        autoplay: true,
+        path: './register.json'
+      });
+    }
+
+    const form = document.getElementById('loginForm');
+    const loginBtn = document.getElementById('loginBtn');
+    const errorMsg = document.getElementById('errorMsg');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const agree = document.getElementById('agree').checked;
+
+      if (!username || !password) {
+        showError('请填写用户名和密码');
+        return;
+      }
+      if (!agree) {
+        showError('请阅读并同意服务协议');
+        return;
+      }
+
+      // 禁用按钮，显示加载状态
+      loginBtn.disabled = true;
+      loginBtn.innerText = '登录中...';
+      errorMsg.classList.add('hidden');
+
+      try {
+        const res = await axios.post('http://127.0.0.1:8000/login', {
+          username: username,
+          password: password
+        }, {
+          headers: { 'Content-Type': 'application/json' }
+        });
+
+        if (res.data.access_token) {
+          // 存储 token 和用户信息
+          localStorage.setItem('token', res.data.access_token);
+          localStorage.setItem('username', res.data.username || username);
+          localStorage.setItem('plan', res.data.plan || 'free');
+          localStorage.setItem('role', res.data.role || 'user');
+          // 跳转到工作台（或首页）
+          window.location.href = 'workplace.html';
+        } else {
+          showError('登录失败，请检查用户名或密码');
+        }
+      } catch (err) {
+        if (err.response && err.response.status === 401) {
+          showError('用户名或密码错误');
+        } else {
+          showError('网络错误，请稍后重试');
+        }
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.innerText = '登录';
+      }
+    });
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.classList.remove('hidden');
+    }
+  </script>
+  <!-- 引入 axios -->
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.8/dist/axios.min.js"></script>
+</body>
+</html>

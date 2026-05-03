@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理后台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.8/dist/axios.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #F7F7F7; }
+  </style>
+</head>
+<body class="p-8">
+  <div class="max-w-4xl mx-auto">
+    <div class="flex items-center justify-between mb-6">
+      <h1 class="text-2xl font-bold text-[#020826]">管理后台</h1>
+      <a href="workplace.html" class="text-sm text-indigo-600 hover:underline">返回工作台</a>
+    </div>
+    <div class="bg-white rounded-md shadow-sm p-6">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-gray-200 text-left text-[#64748B]">
+            <th class="py-3 px-4">用户名</th>
+            <th class="py-3 px-4">会员等级</th>
+            <th class="py-3 px-4">角色</th>
+            <th class="py-3 px-4">操作</th>
+          </tr>
+        </thead>
+        <tbody id="userTableBody">
+          <tr><td colspan="4" class="text-center py-4 text-gray-400">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <script>
+    const TOKEN_KEY = 'token';
+    const ROLE_KEY = 'role';
+    function getToken() { return localStorage.getItem(TOKEN_KEY); }
+    if (!getToken()) window.location.href = 'login.html';
+    if (localStorage.getItem(ROLE_KEY) !== 'admin') {
+      alert('无管理员权限');
+      window.location.href = 'workplace.html';
+    }
+
+    function escapeHtml(text) { return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    async function loadUsers() {
+      try {
+        const res = await axios.get('http://127.0.0.1:8000/admin/users', {
+          headers: { Authorization: `Bearer ${getToken()}` }
+        });
+        const users = res.data.users;
+        let html = '';
+        users.forEach(u => {
+          html += `<tr class="border-b border-gray-100">
+            <td class="py-3 px-4">${escapeHtml(u.username)}</td>
+            <td class="py-3 px-4">
+              <select id="plan-${u.username}" class="border border-gray-200 rounded px-2 py-1 text-xs">
+                <option value="free" ${u.plan==='free'?'selected':''}>免费</option>
+                <option value="researcher" ${u.plan==='researcher'?'selected':''}>科研会员</option>
+                <option value="reviewer" ${u.plan==='reviewer'?'selected':''}>审稿会员</option>
+              </select>
+            </td>
+            <td class="py-3 px-4 text-xs">${u.role === 'admin' ? '🔧 管理员' : '👤 用户'}</td>
+            <td class="py-3 px-4">
+              <button onclick="updatePlan('${u.username}')" class="bg-indigo-600 text-white text-xs px-3 py-1 rounded hover:bg-indigo-700">更新</button>
+            </td>
+          </tr>`;
+        });
+        document.getElementById('userTableBody').innerHTML = html;
+      } catch (err) {
+        if (err.response && err.response.status === 403) {
+          alert('无权限访问');
+          window.location.href = 'workplace.html';
+        }
+      }
+    }
+
+    async function updatePlan(username) {
+      const select = document.getElementById(`plan-${username}`);
+      const plan = select.value;
+      try {
+        await axios.put(`http://127.0.0.1:8000/admin/users/${encodeURIComponent(username)}/plan`,
+          { plan },
+          { headers: { Authorization: `Bearer ${getToken()}` } }
+        );
+        alert('更新成功');
+      } catch (err) { alert('更新失败'); }
+    }
+
+    loadUsers();
+  </script>
+</body>
+</html>

@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>论文助手 · 工作台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.cloud.nutrient.io/pspdfkit-web@1.14.0/nutrient-viewer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.8/dist/axios.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #F7F7F7; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #020826;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+      z-index: 9999;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+    }
+    .toast.show { opacity: 1; visibility: visible; transition: opacity 0.5s ease, visibility 0s linear 0s; }
+    .toast.hide { opacity: 0; visibility: hidden; transition: opacity 1.5s ease, visibility 0s linear 1.5s; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- 顶部导航栏 -->
+  <header class="bg-white shadow-sm z-30 flex-shrink-0">
+    <div class="px-6 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-6">
+        <a href="index.html" class="flex items-center gap-2 text-lg font-bold text-[#020826] tracking-tight">
+          <svg class="w-5 h-5 text-indigo-600" viewBox="0 0 1024 1024" fill="currentColor">
+            <path d="M823.296 60.416q65.536 0 99.328 38.4t33.792 93.696v543.744q0 25.6-21.504 46.08l-171.008 163.84q-13.312 11.264-22.528 14.336t-23.552 3.072H258.048q-23.552 0-47.104-9.728t-41.984-27.648-30.208-43.008-11.776-55.808v-634.88q0-60.416 33.28-96.256t94.72-35.84h568.32z m-215.04 642.048q13.312 0 22.528-9.216T640 670.72q0-14.336-9.216-23.04t-22.528-8.704H287.744q-13.312 0-22.528 8.704T256 670.72q0 13.312 9.216 22.528t22.528 9.216h320.512z m128-192.512q13.312 0 22.528-9.216T768 478.208t-9.216-22.528-22.528-9.216H287.744q-13.312 0-22.528 9.216T256 478.208t9.216 22.528 22.528 9.216h448.512z m63.488-191.488q13.312 0 22.528-9.216t9.216-23.552q0-13.312-9.216-22.528t-22.528-9.216h-512q-13.312 0-22.528 9.216T256 285.696q0 14.336 9.216 23.552t22.528 9.216h512z"/>
+          </svg>
+          论文助手
+        </a>
+        <nav class="flex items-center bg-gray-100 rounded-md p-0.5 text-sm font-medium">
+          <button class="mode-tab px-4 py-1.5 rounded text-[#020826] bg-white shadow-sm transition" data-mode="basic">基础阅读</button>
+          <button class="mode-tab px-4 py-1.5 rounded text-[#64748B] hover:text-[#020826] transition" data-mode="innovate">创新挖掘</button>
+          <button class="mode-tab px-4 py-1.5 rounded text-[#64748B] hover:text-[#020826] transition" data-mode="review">审稿</button>
+        </nav>
+      </div>
+      <div class="flex items-center gap-4">
+        <span id="usernameDisplay" class="text-sm font-medium text-[#020826] hidden"></span>
+        <button id="uploadBtn" class="text-sm text-[#64748B] hover:text-[#020826] transition">上传论文</button>
+        <button id="exportBtn" class="text-sm text-[#64748B] hover:text-[#020826] transition">导出笔记</button>
+        <a href="profile.html" class="text-sm text-[#64748B] hover:text-[#020826] transition" id="profileLink">个人中心</a>
+        <a href="admin.html" class="text-sm text-[#64748B] hover:text-[#020826] transition hidden" id="adminLink">管理后台</a>
+        <button id="logoutBtn" class="hidden text-sm text-[#64748B] hover:text-[#020826] transition" onclick="logout()">退出</button>
+        <div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-medium text-sm">U</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <div class="flex flex-grow overflow-hidden">
+    <!-- 左侧历史侧栏（可折叠） -->
+    <aside id="sidebar" class="bg-white border-r border-gray-200 flex flex-col transition-all duration-300" style="width: 15%; min-width: 260px;">
+      <div class="p-3 border-b border-gray-100">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-[#020826]">历史文档</h2>
+          <button id="collapseSidebarBtn" class="text-gray-400 hover:text-gray-600 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
+          </button>
+        </div>
+        <!-- 搜索框 -->
+        <div class="relative mb-3">
+          <input id="searchInput" type="text" placeholder="搜索文档..."
+                 class="w-full px-2 py-1.5 text-xs border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500">
+          <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+        </div>
+        <!-- 标签筛选栏 -->
+        <div id="tagFilterContainer" class="flex flex-wrap gap-1 mb-2">
+          <!-- 动态生成标签按钮 -->
+        </div>
+      </div>
+      <div id="historyList" class="flex-grow overflow-y-auto custom-scroll p-3 space-y-1">
+        <p class="text-center text-gray-400 text-sm">加载中...</p>
+      </div>
+      <div class="p-3 border-t border-gray-100 space-y-2">
+        <button id="clearHistoryBtn" class="w-full text-xs py-2 rounded-md bg-red-50 text-red-600 hover:bg-red-100 transition">
+          清空所有历史
+        </button>
+      </div>
+    </aside>
+
+    <button id="expandSidebarBtn" class="hidden absolute left-0 top-1/2 -translate-y-1/2 bg-white border border-gray-200 rounded-r-md p-1 shadow-sm z-20 text-gray-500 hover:text-indigo-600 transition">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+    </button>
+
+    <div class="flex flex-grow overflow-hidden">
+      <!-- 中间 AI 交互面板 -->
+      <section class="flex flex-col flex-1 bg-[#F7F7F7] overflow-y-auto custom-scroll p-6">
+        <div class="mb-6 flex items-start justify-between gap-4">
+          <div>
+            <h3 id="modeTitle" class="text-xl font-bold text-[#020826]">基础 AI 辅助阅读</h3>
+            <p id="modeDesc" class="text-sm text-[#64748B] mt-1">自动生成摘要、专业术语解读、全文自由问答</p>
+          </div>
+          <button id="analyzeBtn" class="hidden h-9 px-4 rounded-md bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition shadow-sm">生成报告</button>
+        </div>
+        <div class="bg-white rounded-md shadow-sm p-5 mb-6">
+          <h4 class="font-semibold text-[#020826] mb-3 flex items-center gap-2">AI 自动总结</h4>
+          <p id="aiSummary" class="text-[#64748B] leading-relaxed text-sm">上传论文后，AI 将自动提取论文核心内容并生成结构化摘要。</p>
+        </div>
+        <div class="bg-white rounded-md shadow-sm p-5 mb-6">
+          <h4 class="font-semibold text-[#020826] mb-3 flex items-center gap-2">核心关键词</h4>
+          <p id="aiKeywords" class="text-[#64748B] leading-relaxed text-sm">—</p>
+        </div>
+        <div id="reportCard" class="hidden bg-white rounded-md shadow-sm p-5 mb-6">
+          <h4 class="font-semibold text-[#020826] mb-3 flex items-center gap-2">分析报告</h4>
+          <div id="reportContent" class="text-[#64748B] leading-relaxed text-sm">请选择创新挖掘或审稿模式，并点击“生成报告”。</div>
+        </div>
+        <div class="bg-white rounded-md shadow-sm p-5 flex flex-col flex-grow">
+          <h4 class="font-semibold text-[#020826] mb-3 flex items-center gap-2">AI 问答</h4>
+          <div id="chatHistory" class="flex-grow bg-gray-50 rounded-md p-4 mb-4 text-sm text-[#64748B] custom-scroll overflow-y-auto">
+            <p class="text-center">暂无问答记录，开始提问</p>
+          </div>
+          <div class="flex gap-2">
+            <input id="questionInput" type="text" placeholder="输入你的问题..." class="flex-grow px-4 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-[#020826]">
+            <button id="sendBtn" class="bg-indigo-600 text-white px-5 py-2 rounded-md text-sm font-medium hover:bg-indigo-700 transition shadow-sm">发送</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧 PDF 阅读器 -->
+      <section class="bg-white border-l border-gray-200 flex flex-col" style="flex: 0 0 50%; min-width: 400px;">
+        <div id="nutrient-container" class="flex-grow"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // 对普通用户隐藏后台管理
+    if (localStorage.getItem('role') === 'admin') {
+      document.getElementById('adminLink').classList.remove('hidden');
+    }
+    // ==================== 权限与认证工具函数 ====================
+    const TOKEN_KEY = 'token';
+    const USERNAME_KEY = 'username';
+    const PLAN_KEY = 'plan';
+
+    function getToken() { return localStorage.getItem(TOKEN_KEY); }
+    function getPlan() { return localStorage.getItem(PLAN_KEY) || 'free'; }
+    function getUsername() { return localStorage.getItem(USERNAME_KEY) || '用户'; }
+    function isLoggedIn() { return !!getToken(); }
+
+    if (!isLoggedIn()) window.location.href = 'login.html';
+
+    function updateUserUI() {
+      const usernameDisplay = document.getElementById('usernameDisplay');
+      const logoutBtn = document.getElementById('logoutBtn');
+      if (isLoggedIn()) {
+        const plan = getPlan();
+        let greeting = '';
+        if (plan === 'researcher') greeting = '您好，科研会员';
+        else if (plan === 'reviewer') greeting = '您好，审稿会员';
+        else greeting = '您好，访客用户';
+        usernameDisplay.textContent = greeting + getUsername();
+        usernameDisplay.classList.remove('hidden');
+        if (logoutBtn) logoutBtn.classList.remove('hidden');
+      }
+      // 控制管理后台链接的显示
+      const adminLink = document.getElementById('adminLink');
+      const role = localStorage.getItem('role');
+      if (adminLink) {
+        if (role === 'admin') {
+          adminLink.classList.remove('hidden');
+        } else {
+          adminLink.classList.add('hidden');
+        }
+      }
+    }
+    updateUserUI();
+
+    async function refreshPlan() {
+      if (!isLoggedIn()) return;
+      try {
+        const res = await axios.get('http://127.0.0.1:8000/me');
+        localStorage.setItem('plan', res.data.plan);
+        localStorage.setItem('username', res.data.username);
+        localStorage.setItem('role', res.data.role);   // 保存角色
+        updateUserUI();
+        applyPlanRestrictions();
+      } catch (err) {
+        if (err.response && err.response.status === 401) {
+          localStorage.clear();
+          window.location.href = 'login.html';
+        }
+      }
+    }
+
+    function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+
+    function applyPlanRestrictions() {
+      const plan = getPlan();
+      document.querySelectorAll('.mode-tab').forEach(tab => {
+        const mode = tab.dataset.mode;
+        if (mode === 'innovate' && plan === 'free') tab.title = '需要科研会员或审稿会员';
+        else if (mode === 'review' && plan !== 'reviewer') tab.title = '需要审稿会员';
+        else tab.title = '';
+      });
+    }
+    applyPlanRestrictions();
+
+    function hasModePermission(mode) {
+      const plan = getPlan();
+      if (mode === 'innovate' && plan === 'free') { showToast('创新挖掘模式需要科研会员或审稿会员，请升级'); return false; }
+      if (mode === 'review' && plan !== 'reviewer') { showToast('审稿模式需要审稿会员，请升级'); return false; }
+      return true;
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      let toast = document.getElementById('toast');
+      if (!toast) {
+        toast = document.createElement('div'); toast.id = 'toast'; toast.className = 'toast'; document.body.appendChild(toast);
+      }
+      if (toastTimer) clearTimeout(toastTimer);
+      toast.classList.remove('hide'); toast.classList.add('show'); toast.textContent = message;
+      toastTimer = setTimeout(() => { toast.classList.remove('show'); toast.classList.add('hide'); toastTimer = null; }, 2000);
+    }
+
+    // axios 拦截器
+    axios.interceptors.request.use(config => {
+      const token = getToken(); if (token) config.headers.Authorization = `Bearer ${token}`;
+      return config;
+    });
+    axios.interceptors.response.use(response => response, error => {
+      if (error.response) {
+        if (error.response.status === 401) { localStorage.clear(); window.location.href = 'login.html'; }
+        else if (error.response.status === 403) showToast(error.response.data.detail || '无权限操作');
+      }
+      return Promise.reject(error);
+    });
+
+    // ========== Markdown 解析 ==========
+    function parseMarkdown(text) {
+      if (!text) return '';
+      let html = String(text);
+      html = html.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      html = html.replace(/`([^`]+)`/g, '<code class="bg-gray-200 px-1 rounded text-sm">$1</code>');
+      html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      const lines = html.split('\n');
+      for (let i = 0; i < lines.length; i++) if (/^\s*[-*]\s/.test(lines[i])) lines[i] = '• ' + lines[i].replace(/^\s*[-*]\s/, '');
+      return lines.join('<br>').replace(/<br>\s*<br>/g, '<br>');
+    }
+
+    // ========== 模式切换 ==========
+    const modeTabs = document.querySelectorAll('.mode-tab');
+    const modeTitle = document.getElementById('modeTitle');
+    const modeDesc = document.getElementById('modeDesc');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const reportCard = document.getElementById('reportCard');
+    const reportContent = document.getElementById('reportContent');
+    const modeInfo = {
+      basic: { title: '基础 AI 辅助阅读', desc: '自动生成摘要、专业术语解读、全文自由问答' },
+      innovate: { title: '科研创新方向挖掘', desc: '分析研究缺陷、推导改进点、生成选题建议' },
+      review: { title: '论文智能审稿', desc: '从多维度审稿，自动核查漏洞、生成审稿意见' }
+    };
+    function updateModeUI(mode) {
+      modeTitle.textContent = modeInfo[mode].title;
+      modeDesc.textContent = modeInfo[mode].desc;
+      if (mode === 'innovate' || mode === 'review') {
+        analyzeBtn.classList.remove('hidden');
+        reportCard.classList.remove('hidden');
+      } else {
+        analyzeBtn.classList.add('hidden');
+        reportCard.classList.add('hidden');
+      }
+    }
+    modeTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const mode = tab.dataset.mode;
+        if (!hasModePermission(mode)) return;
+        modeTabs.forEach(t => { t.classList.remove('bg-white','shadow-sm','text-[#020826]'); t.classList.add('text-[#64748B]'); });
+        tab.classList.add('bg-white','shadow-sm','text-[#020826]');
+        tab.classList.remove('text-[#64748B]');
+        updateModeUI(mode);
+      });
+    });
+    updateModeUI('basic');
+
+    // 侧栏折叠
+    document.getElementById('collapseSidebarBtn').addEventListener('click', () => {
+      document.getElementById('sidebar').style.display = 'none';
+      document.getElementById('expandSidebarBtn').classList.remove('hidden');
+    });
+    document.getElementById('expandSidebarBtn').addEventListener('click', () => {
+      document.getElementById('sidebar').style.display = 'flex';
+      document.getElementById('expandSidebarBtn').classList.add('hidden');
+    });
+
+    // ========== Nutrient Viewer ==========
+    let nutrientInstance = null;
+    async function loadPDFWithNutrient(url) {
+      const container = document.getElementById('nutrient-container');
+      if (nutrientInstance) NutrientViewer.unload(container);
+      nutrientInstance = await NutrientViewer.load({ container, document: url });
+      window.nutrientInstance = nutrientInstance;
+    }
+    function scrollToParagraph(pageNum) {
+      if (!nutrientInstance || !pageNum) return;
+      const state = nutrientInstance.viewState;
+      nutrientInstance.setViewState(state.set("currentPageIndex", pageNum - 1));
+    }
+
+    // ========== 文件上传 ==========
+    const uploadBtn = document.getElementById('uploadBtn');
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file'; fileInput.accept = '.pdf'; fileInput.style.display = 'none';
+    document.body.appendChild(fileInput);
+    let currentFilename = '';
+    let currentParagraphs = [];
+
+    uploadBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const blobUrl = URL.createObjectURL(file);
+      await loadPDFWithNutrient(blobUrl);
+
+      const formData = new FormData(); formData.append('file', file);
+      try {
+        const res = await axios.post('http://127.0.0.1:8000/upload', formData);
+        currentFilename = res.data['文件名'];
+        currentParagraphs = res.data['段落列表'] || [];
+        document.getElementById('aiSummary').innerHTML = parseMarkdown(res.data['AI自动总结'] || '');
+        document.getElementById('aiKeywords').innerHTML = parseMarkdown(res.data['核心关键词'] || '');
+        if (reportContent) reportContent.innerHTML = '请选择创新挖掘或审稿模式，并点击“生成报告”。';
+        document.getElementById('chatHistory').innerHTML = '<p class="text-center">暂无问答记录，开始提问</p>';
+        loadHistoryList();
+        loadTags();
+      } catch (err) { console.error(err); document.getElementById('aiSummary').innerHTML = '上传失败'; }
+    });
+
+    // ========== 问答功能 ==========
+    const sendBtn = document.getElementById('sendBtn');
+    const questionInput = document.getElementById('questionInput');
+    const chatHistoryDiv = document.getElementById('chatHistory');
+    document.getElementById('chatHistory').addEventListener('click', (e) => {
+      const sourceLink = e.target.closest('.source-link');
+      if (sourceLink) scrollToParagraph(parseInt(sourceLink.dataset.page));
+    });
+
+    sendBtn.addEventListener('click', async () => {
+      const question = questionInput.value.trim();
+      if (!question || !currentFilename) return;
+
+      if (chatHistoryDiv.children.length === 1 && chatHistoryDiv.children[0].classList.contains('text-center')) chatHistoryDiv.innerHTML = '';
+      chatHistoryDiv.innerHTML += `<div class="flex justify-end mb-2"><div class="bg-indigo-50 px-3 py-1.5 rounded-md max-w-[80%] text-[#020826]">${escapeHtml(question)}</div></div>`;
+      questionInput.value = '';
+
+      const activeMode = document.querySelector('.mode-tab.bg-white')?.dataset.mode || 'basic';
+      try {
+        const res = await axios.post('http://127.0.0.1:8000/qa', { file_name: currentFilename, question, mode: activeMode });
+        const answer = res.data['AI回答'];
+        const source = res.data['来源Chunk'];
+        const sourcePage = res.data['来源页码'];
+        let sourceTag = '';
+        if (source && sourcePage) sourceTag = `<span class="source-link text-xs text-indigo-600 ml-2 cursor-pointer" data-page="${sourcePage}">📌 Chunk ${source} (第 ${sourcePage} 页)</span>`;
+        chatHistoryDiv.innerHTML += `<div class="flex justify-start mb-2"><div class="bg-gray-100 px-3 py-1.5 rounded-md max-w-[80%] text-[#020826]">${parseMarkdown(answer)}${sourceTag}</div></div>`;
+        chatHistoryDiv.scrollTop = chatHistoryDiv.scrollHeight;
+      } catch (err) { chatHistoryDiv.innerHTML += '<div class="text-red-500 text-sm">问答失败</div>'; }
+    });
+
+    // ========== 生成报告 ==========
+    analyzeBtn.addEventListener('click', async () => {
+      if (!currentFilename) { showToast('请先上传或选择文档'); return; }
+      const activeMode = document.querySelector('.mode-tab.bg-white')?.dataset.mode || 'basic';
+      if (!hasModePermission(activeMode)) return;
+      if (activeMode !== 'innovate' && activeMode !== 'review') {
+        showToast('仅创新挖掘或审稿模式支持生成报告');
+        return;
+      }
+      reportContent.innerHTML = '生成中，请稍候...';
+      try {
+        const res = await axios.post('http://127.0.0.1:8000/analyze', { file_name: currentFilename, mode: activeMode });
+        reportContent.innerHTML = parseMarkdown(res.data['报告'] || res.data['report'] || '暂无报告内容');
+      } catch (err) {
+        reportContent.innerHTML = '报告生成失败';
+      }
+    });
+
+    function escapeHtml(text) { return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    // ========== 导出笔记 ==========
+    document.getElementById('exportBtn').addEventListener('click', async () => {
+      if (!currentFilename) { showToast('请先上传或选择文档'); return; }
+      try {
+        const res = await axios.get('http://127.0.0.1:8000/export/markdown', { params: { filename: currentFilename }, responseType: 'blob' });
+        const url = window.URL.createObjectURL(new Blob([res.data]));
+        const link = document.createElement('a'); link.href = url;
+        link.download = currentFilename.replace(/\.[^.]+$/,'') + '_笔记.md';
+        document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url);
+      } catch (err) { showToast('导出失败'); }
+    });
+
+    // ==================== 历史侧栏功能 ====================
+    let allFiles = [];                // 缓存文件列表
+    let currentTagFilter = '';       // 当前标签筛选
+    let searchKeyword = '';
+
+    async function loadHistoryList() {
+      const container = document.getElementById('historyList');
+      try {
+        const res = await axios.get('http://127.0.0.1:8000/history/files', { params: { limit: 100, tag: currentTagFilter || undefined } });
+        allFiles = res.data.files || [];
+        renderHistoryList();
+      } catch (err) {
+        container.innerHTML = '<p class="text-red-500 text-sm">加载失败</p>';
+      }
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById('historyList');
+      const keyword = searchKeyword.toLowerCase();
+      const filtered = allFiles.filter(f => f.filename.toLowerCase().includes(keyword));
+      if (filtered.length === 0) {
+        container.innerHTML = '<p class="text-center text-gray-400 text-sm">暂无文档</p>';
+        return;
+      }
+      let html = '';
+      filtered.forEach(f => {
+        const time = f.upload_time ? new Date(f.upload_time).toLocaleString() : '';
+        html += `
+          <div class="group p-2 rounded-md hover:bg-gray-50 cursor-pointer text-sm text-[#64748B] flex items-center gap-2">
+            <div class="flex-grow truncate" onclick="loadHistoryFile('${escapeHtml(f.filename)}')" title="${escapeHtml(f.filename)}">
+              ${escapeHtml(f.filename)}
+              <div class="text-xs text-gray-400">${time}</div>
+              <div class="flex flex-wrap gap-1 mt-1">
+                ${(f.tags || []).map(t => `<span class="text-xs bg-gray-100 px-1.5 py-0.5 rounded">${escapeHtml(t)}</span>`).join('')}
+              </div>
+            </div>
+            <button class="text-gray-300 hover:text-red-500 transition" onclick="event.stopPropagation(); deleteFile('${escapeHtml(f.filename)}')" title="删除">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+            <button class="text-gray-300 hover:text-indigo-500 transition" onclick="event.stopPropagation(); editTags('${escapeHtml(f.filename)}')" title="编辑标签">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+            </button>
+          </div>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    // 删除文件
+    async function deleteFile(filename) {
+      if (!confirm(`确定要删除 "${filename}" 吗？此操作不可撤销。`)) return;
+      try {
+        await axios.delete(`http://127.0.0.1:8000/history/file/${encodeURIComponent(filename)}`);
+        showToast('已删除');
+        loadHistoryList();
+        loadTags();
+        if (currentFilename === filename) {
+          currentFilename = '';
+          currentParagraphs = [];
+          document.getElementById('aiSummary').innerHTML = '...';
+          document.getElementById('aiKeywords').innerHTML = '—';
+          document.getElementById('chatHistory').innerHTML = '<p class="text-center">暂无问答记录</p>';
+          document.getElementById('nutrient-container').innerHTML = '';
+        }
+      } catch (err) { showToast('删除失败'); }
+    }
+    window.deleteFile = deleteFile;  // 给 onclick 使用
+
+    // 清空历史
+    document.getElementById('clearHistoryBtn').addEventListener('click', async () => {
+      if (!confirm('确定要清空所有历史数据吗？此操作不可撤销。')) return;
+      try {
+        await axios.post('http://127.0.0.1:8000/clear');
+        showToast('已清空');
+        allFiles = [];
+        renderHistoryList();
+        loadTags();
+        currentFilename = '';
+      } catch (err) { showToast('清空失败'); }
+    });
+
+    // 搜索
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      searchKeyword = e.target.value;
+      renderHistoryList();
+    });
+
+    // ==================== 标签功能 ====================
+    async function loadTags() {
+      const container = document.getElementById('tagFilterContainer');
+      try {
+        const res = await axios.get('http://127.0.0.1:8000/tags');
+        const tags = res.data.tags || [];
+        let html = `<button class="text-xs px-2 py-1 rounded-full ${!currentTagFilter ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'} hover:bg-indigo-200" onclick="filterByTag('')">全部</button>`;
+        tags.forEach(t => {
+          html += `<button class="text-xs px-2 py-1 rounded-full ${currentTagFilter === t.name ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'} hover:bg-indigo-200" onclick="filterByTag('${escapeHtml(t.name)}')">${escapeHtml(t.name)}</button>`;
+        });
+        container.innerHTML = html;
+      } catch (err) { console.error('加载标签失败'); }
+    }
+
+    window.filterByTag = (tag) => {
+      currentTagFilter = tag;
+      loadTags();
+      loadHistoryList();
+    };
+
+    // 编辑标签弹窗
+    window.editTags = async (filename) => {
+      const fileRes = await axios.get(`http://127.0.0.1:8000/history/file/${encodeURIComponent(filename)}`);
+      const currentTags = fileRes.data.tags || [];
+      const allTagsRes = await axios.get('http://127.0.0.1:8000/tags');
+      const allTags = allTagsRes.data.tags.map(t => t.name);
+
+      const modal = document.createElement('div');
+      modal.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-50';
+      modal.innerHTML = `
+        <div class="bg-white rounded-lg p-6 w-96 max-w-full shadow-xl">
+          <h3 class="font-bold text-lg mb-4">编辑标签 - ${escapeHtml(filename)}</h3>
+          <div class="mb-3 flex flex-wrap gap-2" id="currentTagsDisplay">
+            ${currentTags.map(t => `<span class="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-full text-sm flex items-center gap-1">${escapeHtml(t)}<button class="text-red-500 hover:text-red-700" onclick="removeTag('${escapeHtml(filename)}', '${escapeHtml(t)}')">&times;</button></span>`).join('')}
+          </div>
+          <div class="flex gap-2">
+            <input type="text" id="newTagInput" list="tagDatalist" class="flex-grow px-3 py-2 border rounded-md text-sm" placeholder="输入新标签">
+            <datalist id="tagDatalist">${allTags.map(t => `<option value="${escapeHtml(t)}">`).join('')}</datalist>
+            <button id="addTagBtn" class="bg-indigo-600 text-white px-4 py-2 rounded-md text-sm">添加</button>
+          </div>
+          <div class="mt-4 flex justify-end"><button id="closeModalBtn" class="px-4 py-2 rounded border">关闭</button></div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      document.getElementById('closeModalBtn').onclick = () => modal.remove();
+      document.getElementById('addTagBtn').onclick = async () => {
+        const input = document.getElementById('newTagInput');
+        const newTag = input.value.trim();
+        if (!newTag) return;
+        await axios.post(`http://127.0.0.1:8000/files/${encodeURIComponent(filename)}/tags`, [newTag]);
+        modal.remove();
+        loadHistoryList();
+        loadTags();
+      };
+      modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    };
+
+    window.removeTag = async (filename, tag) => {
+      await axios.delete(`http://127.0.0.1:8000/files/${encodeURIComponent(filename)}/tags`, { data: { tag } });
+      loadHistoryList();
+      loadTags();
+      document.querySelector('.fixed.inset-0')?.remove();
+    };
+
+    // 加载历史文件详情（旧逻辑不变）
+    async function loadHistoryFile(filename) {
+      currentFilename = filename;
+      const pdfUrl = `http://127.0.0.1:8000/file/${encodeURIComponent(filename)}`;
+      await loadPDFWithNutrient(pdfUrl);
+
+      try {
+        const detailRes = await axios.get(`http://127.0.0.1:8000/history/file/${encodeURIComponent(filename)}`);
+        document.getElementById('aiSummary').innerHTML = parseMarkdown(detailRes.data.summary || '');
+        document.getElementById('aiKeywords').innerHTML = parseMarkdown(detailRes.data.keywords || '');
+        currentParagraphs = detailRes.data.paragraphs || [];
+        if (reportContent) reportContent.innerHTML = '请选择创新挖掘或审稿模式，并点击“生成报告”。';
+      } catch (err) { console.error(err); }
+      // 加载问答历史...
+      try {
+        const qaRes = await axios.get(`http://127.0.0.1:8000/history/qa/byfile?filename=${encodeURIComponent(filename)}`);
+        const qaList = qaRes.data.qa_history || [];
+        const chatDiv = document.getElementById('chatHistory');
+        if (qaList.length === 0) chatDiv.innerHTML = '<p class="text-center">暂无问答记录</p>';
+        else {
+          let qaHtml = '';
+          qaList.forEach(q => {
+            const safeQ = escapeHtml(q.question); const safeA = parseMarkdown(q.answer);
+            const sourceTag = q.source ? `<span class="source-link text-xs text-indigo-600 ml-2">📌 Chunk ${q.source}</span>` : '';
+            qaHtml += `<div class="flex justify-end mb-2"><div class="bg-indigo-50 px-3 py-1.5 rounded-md max-w-[80%] text-[#020826]">${safeQ}</div></div><div class="flex justify-start mb-2"><div class="bg-gray-100 px-3 py-1.5 rounded-md max-w-[80%] text-[#020826]">${safeA}${sourceTag}</div></div>`;
+          });
+          chatDiv.innerHTML = qaHtml;
+          chatDiv.scrollTop = chatDiv.scrollHeight;
+        }
+      } catch (err) { console.error(err); }
+    }
+    window.loadHistoryFile = loadHistoryFile;
+
+    // 初始化
+    (async function init() {
+      await refreshPlan();
+      updateUserUI();
+      await loadTags();
+      await loadHistoryList();
+    })();
+  </script>
+</body>
+</html>

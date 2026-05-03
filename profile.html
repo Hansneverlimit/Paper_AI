@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>个人中心</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.8/dist/axios.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #F7F7F7; }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+  <div class="max-w-md w-full bg-white rounded-md shadow-sm p-8">
+    <h2 class="text-2xl font-bold text-[#020826] mb-6">个人中心</h2>
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-[#020826]">用户名</label>
+        <p class="text-[#64748B] text-sm" id="displayUsername"></p>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-[#020826]">会员等级</label>
+        <p class="text-[#64748B] text-sm" id="displayPlan"></p>
+      </div>
+      <hr class="border-gray-100">
+      <h3 class="text-lg font-semibold text-[#020826]">修改密码</h3>
+      <div>
+        <label class="block text-sm font-medium text-[#020826] mb-1">原密码</label>
+        <input id="oldPassword" type="password" class="w-full px-3 py-2 border border-gray-200 rounded-md text-sm">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-[#020826] mb-1">新密码</label>
+        <input id="newPassword1" type="password" class="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" placeholder="至少6位，含字母和数字">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-[#020826] mb-1">确认新密码</label>
+        <input id="newPassword2" type="password" class="w-full px-3 py-2 border border-gray-200 rounded-md text-sm">
+      </div>
+      <button id="changePwdBtn" class="w-full bg-indigo-600 text-white py-2 rounded-md hover:bg-indigo-700 transition text-sm">修改密码</button>
+      <div id="msg" class="text-xs text-center mt-2"></div>
+    </div>
+    <div class="mt-6 text-center">
+      <a href="workplace.html" class="text-sm text-indigo-600 hover:underline">返回工作台</a>
+    </div>
+  </div>
+  <script>
+    const TOKEN_KEY = 'token';
+    function getToken() { return localStorage.getItem(TOKEN_KEY); }
+    if (!getToken()) window.location.href = 'login.html';
+
+    document.getElementById('displayUsername').textContent = localStorage.getItem('username') || '未知';
+    document.getElementById('displayPlan').textContent = (() => {
+      const plan = localStorage.getItem('plan') || 'free';
+      return { free: '免费用户', researcher: '科研会员', reviewer: '审稿会员' }[plan] || plan;
+    })();
+
+    document.getElementById('changePwdBtn').addEventListener('click', async () => {
+      const oldPwd = document.getElementById('oldPassword').value;
+      const newPwd1 = document.getElementById('newPassword1').value;
+      const newPwd2 = document.getElementById('newPassword2').value;
+      const msg = document.getElementById('msg');
+      if (!oldPwd || !newPwd1 || !newPwd2) { msg.textContent = '请填写完整'; msg.className = 'text-xs text-center text-red-600'; return; }
+      if (newPwd1 !== newPwd2) { msg.textContent = '两次新密码不一致'; msg.className = 'text-xs text-center text-red-600'; return; }
+      try {
+        await axios.post('http://127.0.0.1:8000/me/change-password',
+          { old_password: oldPwd, new_password: newPwd1 },
+          { headers: { Authorization: `Bearer ${getToken()}` } }
+        );
+        msg.textContent = '密码修改成功';
+        msg.className = 'text-xs text-center text-green-600';
+        document.getElementById('oldPassword').value = '';
+        document.getElementById('newPassword1').value = '';
+        document.getElementById('newPassword2').value = '';
+      } catch (err) {
+        msg.textContent = err.response?.data?.detail || '修改失败';
+        msg.className = 'text-xs text-center text-red-600';
+      }
+    });
+  </script>
+</body>
+</html>

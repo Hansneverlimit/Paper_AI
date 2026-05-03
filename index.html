@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>校园论文助手 · 智能阅读与AI分析</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    }
+    /* Toast 动画 */
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #020826;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+      z-index: 9999;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+    }
+    .toast.show {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.5s ease, visibility 0s linear 0s;
+    }
+    .toast.hide {
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 1.5s ease, visibility 0s linear 1.5s;
+    }
+    /* 下拉菜单基础样式 */
+    .dropdown-menu {
+      display: none;
+    }
+    .dropdown-menu.open {
+      display: block;
+    }
+  </style>
+</head>
+<body class="bg-[#F7F7F7]">
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="toast"></div>
+
+  <!-- 导航栏 -->
+  <nav class="sticky top-0 z-50 bg-white shadow-sm">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <!-- Logo -->
+      <a href="#" class="flex items-center gap-2 text-xl font-bold text-[#020826] tracking-tight">
+        <svg class="w-6 h-6 text-indigo-600" viewBox="0 0 1024 1024" fill="currentColor">
+          <path d="M823.296 60.416q65.536 0 99.328 38.4t33.792 93.696v543.744q0 25.6-21.504 46.08l-171.008 163.84q-13.312 11.264-22.528 14.336t-23.552 3.072H258.048q-23.552 0-47.104-9.728t-41.984-27.648-30.208-43.008-11.776-55.808v-634.88q0-60.416 33.28-96.256t94.72-35.84h568.32z m-215.04 642.048q13.312 0 22.528-9.216T640 670.72q0-14.336-9.216-23.04t-22.528-8.704H287.744q-13.312 0-22.528 8.704T256 670.72q0 13.312 9.216 22.528t22.528 9.216h320.512z m128-192.512q13.312 0 22.528-9.216T768 478.208t-9.216-22.528-22.528-9.216H287.744q-13.312 0-22.528 9.216T256 478.208t9.216 22.528 22.528 9.216h448.512z m63.488-191.488q13.312 0 22.528-9.216t9.216-23.552q0-13.312-9.216-22.528t-22.528-9.216h-512q-13.312 0-22.528 9.216T256 285.696q0 14.336 9.216 23.552t22.528 9.216h512z"/>
+        </svg>
+        论文助手
+      </a>
+
+      <!-- 导航链接 + 下拉菜单 -->
+      <div class="hidden md:flex items-center gap-12 text-sm font-medium text-[#64748B]">
+        <!-- 功能下拉（需要登录的链接） -->
+        <div class="dropdown-trigger relative cursor-pointer">
+          <span class="hover:text-[#020826] transition-colors">功能</span>
+          <div class="dropdown-menu absolute top-full left-0 mt-2 w-36 bg-white border border-gray-200 rounded-md shadow-lg py-1 z-20">
+            <a href="workplace.html?mode=basic" class="protected-link block px-4 py-2 text-sm hover:bg-gray-50">基础阅读</a>
+            <a href="workplace.html?mode=innovate" class="protected-link block px-4 py-2 text-sm hover:bg-gray-50">创新挖掘</a>
+            <a href="workplace.html?mode=review" class="protected-link block px-4 py-2 text-sm hover:bg-gray-50">智能审稿</a>
+          </div>
+        </div>
+        <!-- 定价下拉（无需登录） -->
+        <div class="dropdown-trigger relative cursor-pointer">
+          <span class="hover:text-[#020826] transition-colors">定价</span>
+          <div class="dropdown-menu absolute top-full left-0 mt-2 w-32 bg-white border border-gray-200 rounded-md shadow-lg py-1 z-20">
+            <a href="#" class="block px-4 py-2 text-sm hover:bg-gray-50">免费版</a>
+            <a href="#" class="block px-4 py-2 text-sm hover:bg-gray-50">科研版</a>
+            <a href="#" class="block px-4 py-2 text-sm hover:bg-gray-50">审稿版</a>
+          </div>
+        </div>
+        <!-- 文档下拉（无需登录） -->
+        <div class="dropdown-trigger relative cursor-pointer">
+          <span class="hover:text-[#020826] transition-colors">文档</span>
+          <div class="dropdown-menu absolute top-full left-0 mt-2 w-32 bg-white border border-gray-200 rounded-md shadow-lg py-1 z-20">
+            <a href="#" class="block px-4 py-2 text-sm hover:bg-gray-50">使用指南</a>
+            <a href="#" class="block px-4 py-2 text-sm hover:bg-gray-50">API文档</a>
+            <a href="#" class="block px-4 py-2 text-sm hover:bg-gray-50">常见问题</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧操作区（动态） -->
+      <div id="userArea" class="flex items-center gap-3">
+        <a id="loginBtn" href="login.html" class="text-sm font-medium text-[#64748B] hover:text-[#020826] transition-colors">登录</a>
+        <span id="usernameDisplay" class="hidden text-sm font-medium text-[#020826]"></span>
+        <a id="startBtn" href="workplace.html"
+          class="bg-indigo-600 text-white text-sm font-medium px-5 py-2 rounded-md hover:bg-indigo-700 transition-colors shadow-sm">
+          立即上传
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero 区域 -->
+  <section class="min-h-[calc(100vh-64px)] flex items-center">
+    <div class="max-w-7xl mx-auto px-6 w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center py-16 lg:py-24">
+      <div class="space-y-8">
+        <h1 class="text-4xl md:text-5xl lg:text-6xl font-bold text-[#020826] leading-tight">
+          智能阅读论文<br>
+          <span class="text-indigo-600">从解析到创新</span>
+        </h1>
+        <p class="text-lg text-[#64748B] leading-relaxed max-w-lg">
+          上传论文，AI帮你自动总结、精准问答与深度标注。专为科研人员、审稿人和学生打造的全能工作站。
+        </p>
+        <div class="flex flex-wrap gap-4">
+          <a id="heroUploadBtn" href="workplace.html"
+            class="bg-indigo-600 text-white px-8 py-3 rounded-md font-medium hover:bg-indigo-700 transition-colors shadow-sm">
+            立即上传
+          </a>
+          <a href="#"
+            class="px-8 py-3 rounded-md border border-gray-300 text-[#020826] font-medium hover:bg-gray-50 transition-colors">
+            了解更多
+          </a>
+        </div>
+      </div>
+      <div class="flex justify-center lg:justify-end">
+        <div id="lottie-container" class="w-full max-w-md lg:max-w-lg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Lottie 动画库 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.9.6/lottie.min.js"></script>
+  <script>
+    // 初始化 Lottie 动画
+    lottie.loadAnimation({
+      container: document.getElementById('lottie-container'),
+      renderer: 'svg',
+      loop: true,
+      autoplay: true,
+      path: './hero-animation.json'
+    });
+
+    // Toast 功能
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('hide');
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+        toast.classList.add('hide');
+      }, 2000);
+    }
+
+    // 检查登录状态
+    function isLoggedIn() {
+      return !!localStorage.getItem('token');
+    }
+
+    function updateUserUI() {
+      const loginBtn = document.getElementById('loginBtn');
+      const usernameDisplay = document.getElementById('usernameDisplay');
+      if (isLoggedIn()) {
+        const username = localStorage.getItem('username') || '用户';
+        loginBtn.classList.add('hidden');
+        usernameDisplay.classList.remove('hidden');
+        usernameDisplay.textContent = `您好，${username}`;
+      } else {
+        loginBtn.classList.remove('hidden');
+        usernameDisplay.classList.add('hidden');
+      }
+    }
+
+    // 处理需要登录的链接点击
+    function handleProtectedClick(e, url) {
+      if (!isLoggedIn()) {
+        e.preventDefault();
+        showToast('请先登录');
+        return false;
+      }
+      // 已登录则跳转
+      window.location.href = url;
+      e.preventDefault();
+    }
+
+    // ===== 下拉菜单逻辑 =====
+    function closeAllDropdowns() {
+      document.querySelectorAll('.dropdown-menu').forEach(menu => {
+        menu.classList.remove('open');
+      });
+    }
+
+    document.addEventListener('click', function(e) {
+      // 点击菜单外部关闭菜单
+      const trigger = e.target.closest('.dropdown-trigger');
+      if (trigger) {
+        const menu = trigger.querySelector('.dropdown-menu');
+        if (menu) {
+          // 关闭其他菜单
+          document.querySelectorAll('.dropdown-menu').forEach(m => {
+            if (m !== menu) m.classList.remove('open');
+          });
+          // 切换当前菜单
+          menu.classList.toggle('open');
+        }
+        e.stopPropagation();
+      } else {
+        closeAllDropdowns();
+      }
+
+      // 检查是否点击了需要保护的链接（功能菜单中的项）
+      const protectedLink = e.target.closest('.protected-link');
+      if (protectedLink) {
+        e.preventDefault();
+        const url = protectedLink.getAttribute('href');
+        if (url) {
+          handleProtectedClick(e, url);
+        }
+        closeAllDropdowns();
+      }
+    });
+
+    // ===== 页面加载完成 =====
+    document.addEventListener('DOMContentLoaded', () => {
+      updateUserUI();
+
+      // 绑定“开始使用”和“立即上传”按钮
+      const startBtn = document.getElementById('startBtn');
+      const heroUploadBtn = document.getElementById('heroUploadBtn');
+
+      if (startBtn) {
+        startBtn.addEventListener('click', function(e) {
+          handleProtectedClick(e, 'workplace.html');
+        });
+      }
+      if (heroUploadBtn) {
+        heroUploadBtn.addEventListener('click', function(e) {
+          handleProtectedClick(e, 'workplace.html');
+        });
+      }
+
+      // 登录状态变化监听（跨页面同步）
+      window.addEventListener('storage', updateUserUI);
+    });
+  </script>
+</body>
+</html>
